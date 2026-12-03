@@ -1,8 +1,8 @@
+
 from dataclasses import dataclass
 from bakery import assert_equal
 from drafter import *
 import math
-import re
 
 hide_debug_information()
 set_website_title("Stoichiometry Calculator")
@@ -14,21 +14,57 @@ set_site_information(
         "https://drafter-edu.github.io/drafter/"
     ],
     planning=[],
-    links=["https://github.com/e-montesdeoca/stoichiometry-calculator"]
-
+    links=[]
 )
 
 ATOMIC_MASSES = {
-    "H": 1.008, "He": 4.0026, "Li": 6.94, "Be": 9.0122, "B": 10.81,
-    "C": 12.011, "N": 14.007, "O": 15.999, "F": 18.998, "Ne": 20.180,
-    "Na": 22.990, "Mg": 24.305, "Al": 26.982, "Si": 28.085, "P": 30.974,
-    "S": 32.06, "Cl": 35.45, "Ar": 39.948, "K": 39.098, "Ca": 40.078,
-    "Sc": 44.956, "Ti": 47.867, "V": 50.942, "Cr": 51.996, "Mn": 54.938,
-    "Fe": 55.845, "Co": 58.933, "Ni": 58.693, "Cu": 63.546, "Zn": 65.38,
-    "Ga": 69.723, "Ge": 72.630, "As": 74.922, "Se": 78.971, "Br": 79.904,
-    "Kr": 83.798, "Rb": 85.468, "Sr": 87.62, "Ag": 107.8682, "Cd": 112.414,
-    "Sn": 118.710, "I": 126.904, "Ba": 137.327, "Pt": 195.084, "Au": 196.967,
-    "Hg": 200.592, "Pb": 207.2
+    "H": 1.008,
+    "He": 4.0026,
+    "Li": 6.94,
+    "Be": 9.0122,
+    "B": 10.81,
+    "C": 12.011,
+    "N": 14.007,
+    "O": 15.999,
+    "F": 18.998,
+    "Ne": 20.180,
+    "Na": 22.990,
+    "Mg": 24.305,
+    "Al": 26.982,
+    "Si": 28.085,
+    "P": 30.974,
+    "S": 32.06,
+    "Cl": 35.45,
+    "Ar": 39.948,
+    "K": 39.098,
+    "Ca": 40.078,
+    "Sc": 44.956,
+    "Ti": 47.867,
+    "V": 50.942,
+    "Cr": 51.996,
+    "Mn": 54.938,
+    "Fe": 55.845,
+    "Co": 58.933,
+    "Ni": 58.693,
+    "Cu": 63.546,
+    "Zn": 65.38,
+    "Ga": 69.723,
+    "Ge": 72.630,
+    "As": 74.922,
+    "Se": 78.971,
+    "Br": 79.904,
+    "Kr": 83.798,
+    "Rb": 85.468,
+    "Sr": 87.62,
+    "Ag": 107.8682,
+    "Cd": 112.414,
+    "Sn": 118.710,
+    "I": 126.904,
+    "Ba": 137.327,
+    "Pt": 195.084,
+    "Au": 196.967,
+    "Hg": 200.592,
+    "Pb": 207.2
 }
 
 
@@ -52,111 +88,221 @@ class State:
 
 
 def calculate_molar_mass(chemical_formula: str) -> float:
-    """Calculate molar mass for formulas with element symbols and parentheses."""
+    """
+    Calculate molar mass using a dictionary
+    of atomic masses.
+    """
     formula = chemical_formula.strip()
-    if not formula:
+
+    if formula == "":
         raise ValueError("Enter a chemical formula.")
 
-    tokens = re.findall(r"[A-Z][a-z]?|\d+|[()]", formula)
-    if "".join(tokens) != formula:
-        raise ValueError("Formula contains unsupported characters.")
-
+    totals = [0.0]
+    group_has_content = [False]
     position = 0
 
-    def read_group(inside_parentheses: bool = False) -> float:
-        """Read one formula group and apply its element multipliers."""
-        nonlocal position
-        total = 0.0
-        has_content = False
-        while position < len(tokens):
-            token = tokens[position]
-            if token == ")":
-                if not inside_parentheses or not has_content:
-                    raise ValueError("Invalid parentheses in formula.")
+    while position < len(formula):
+        character = formula[position]
+
+        if character == "(":
+            totals.append(0.0)
+            group_has_content.append(False)
+            position += 1
+
+        elif character == ")":
+            if len(totals) == 1:
+                raise ValueError("Invalid parentheses.")
+
+            if group_has_content[-1] == False:
+                raise ValueError("Empty parentheses.")
+
+            group_mass = totals.pop()
+            group_has_content.pop()
+            position += 1
+
+            number = ""
+
+            while position < len(formula) and formula[position].isdigit():
+                number += formula[position]
                 position += 1
-                return total
-            if token == "(":
-                position += 1
-                mass = read_group(True)
-            elif token in ATOMIC_MASSES:
-                mass = ATOMIC_MASSES[token]
-                position += 1
-            else:
-                raise ValueError("Unknown element or invalid formula: " + token)
-            has_content = True
+
             multiplier = 1
-            if position < len(tokens) and tokens[position].isdigit():
-                multiplier = int(tokens[position])
-                if multiplier <= 0:
-                    raise ValueError("Atom counts must be positive.")
+
+            if number != "":
+                multiplier = int(number)
+
+            if multiplier <= 0:
+                raise ValueError("Invalid atom count.")
+
+            totals[-1] += group_mass * multiplier
+            group_has_content[-1] = True
+
+        elif character.isupper():
+            element = character
+            position += 1
+
+            if position < len(formula) and formula[position].islower():
+                element += formula[position]
                 position += 1
-            total += mass * multiplier
-        if inside_parentheses:
-            raise ValueError("Missing closing parenthesis.")
-        return total
 
-    result = read_group()
-    if position != len(tokens):
-        raise ValueError("Invalid chemical formula.")
-    return result
+            if element not in ATOMIC_MASSES:
+                raise ValueError("Unknown element: " + element)
+
+            number = ""
+
+            while position < len(formula) and formula[position].isdigit():
+                number += formula[position]
+                position += 1
+
+            multiplier = 1
+
+            if number != "":
+                multiplier = int(number)
+
+            if multiplier <= 0:
+                raise ValueError("Invalid atom count.")
+
+            totals[-1] += ATOMIC_MASSES[element] * multiplier
+            group_has_content[-1] = True
+
+        else:
+            raise ValueError("Invalid chemical formula.")
+
+    if len(totals) != 1:
+        raise ValueError("Missing closing parenthesis.")
+
+    return totals[0]
 
 
-def calculate_possible_yield(reactant: Reactant, product_coefficient: int,
-                             product_molar_mass: float) -> float:
-    """Calculate grams of product possible from one reactant."""
+def calculate_possible_yield(
+    reactant: Reactant,
+    product_coefficient: int,
+    product_molar_mass: float
+) -> float:
+    """
+    Calculate the amount of product one
+    reactant can produce.
+    """
     reactant_moles = reactant.starting_mass / reactant.molar_mass
-    product_moles = reactant_moles / reactant.coefficient * product_coefficient
-    return product_moles * product_molar_mass
+
+    product_moles = (
+        reactant_moles / reactant.coefficient
+    ) * product_coefficient
+
+    possible_yield = product_moles * product_molar_mass
+
+    return possible_yield
 
 
 def calculate_theoretical_yield(state: State) -> float:
-    """Return the smallest possible product yield across all reactants."""
-    if not state.reactants:
+    """
+    Find the smallest possible yield
+    from all reactants.
+    """
+    if len(state.reactants) == 0:
         return 0.0
-    return min(calculate_possible_yield(reactant, state.product_coefficient,
-                                       state.product_molar_mass)
-               for reactant in state.reactants)
+
+    possible_yields = []
+
+    for reactant in state.reactants:
+        possible_yield = calculate_possible_yield(
+            reactant,
+            state.product_coefficient,
+            state.product_molar_mass
+        )
+
+        possible_yields.append(possible_yield)
+
+    return min(possible_yields)
 
 
 def calculate_limiting_reactant(state: State) -> str:
-    """Return the formula of the reactant that limits product formation."""
-    if not state.reactants:
+    """
+    Find which reactant produces the
+    smallest amount of product.
+    """
+    if len(state.reactants) == 0:
         return ""
-    limiting = min(state.reactants,
-                   key=lambda reactant: calculate_possible_yield(
-                       reactant, state.product_coefficient, state.product_molar_mass))
-    return limiting.chemical_formula
+
+    limiting_reactant = ""
+    smallest_yield = float("inf")
+
+    for reactant in state.reactants:
+        possible_yield = calculate_possible_yield(
+            reactant,
+            state.product_coefficient,
+            state.product_molar_mass
+        )
+
+        if possible_yield < smallest_yield:
+            smallest_yield = possible_yield
+            limiting_reactant = reactant.chemical_formula
+
+    return limiting_reactant
 
 
 def calculate_percent_yield(state: State) -> float | None:
-    """Return percent yield when an actual yield is available."""
+    """
+    Calculate percent yield when actual
+    yield is provided.
+    """
     if state.actual_yield is None:
         return None
-    theoretical = calculate_theoretical_yield(state)
-    if theoretical <= 0:
+
+    theoretical_yield = calculate_theoretical_yield(state)
+
+    if theoretical_yield <= 0:
         return None
-    return state.actual_yield / theoretical * 100
+
+    percent_yield = (
+        state.actual_yield / theoretical_yield
+    ) * 100
+
+    return percent_yield
 
 
 def validate_calculation(state: State) -> str:
-    """Return an error message for invalid calculation inputs."""
-    if not state.reactants:
+    """
+    Check that the information entered
+    can be used for calculations.
+    """
+    if len(state.reactants) == 0:
         return "Please add at least one reactant."
-    if not state.selected_product.strip():
-        return "Please save a product first."
-    if state.product_coefficient <= 0 or state.product_molar_mass <= 0:
-        return "Please save a valid product and coefficient."
-    if state.actual_yield is not None and (not math.isfinite(state.actual_yield)
-                                          or state.actual_yield < 0):
-        return "Actual yield must be a nonnegative finite number."
+
+    if state.selected_product == "":
+        return "Please enter a product."
+
+    if state.product_coefficient <= 0:
+        return "Product coefficient must be positive."
+
+    if state.product_molar_mass <= 0:
+        return "Product molar mass must be positive."
+
+    if state.actual_yield is not None:
+        if not math.isfinite(state.actual_yield):
+            return "Actual yield must be a valid number."
+
+        if state.actual_yield < 0:
+            return "Actual yield cannot be negative."
+
     for reactant in state.reactants:
-        if reactant.coefficient <= 0 or reactant.molar_mass <= 0:
-            return "Reactant coefficients and molar masses must be positive."
-        if not math.isfinite(reactant.starting_mass) or reactant.starting_mass < 0:
-            return "Starting masses must be nonnegative finite numbers."
-    theoretical = calculate_theoretical_yield(state)
-    if not math.isfinite(theoretical) or theoretical <= 0:
+        if reactant.coefficient <= 0:
+            return "Reactant coefficients must be positive."
+
+        if reactant.molar_mass <= 0:
+            return "Reactant molar masses must be positive."
+
+        if not math.isfinite(reactant.starting_mass):
+            return "Starting masses must be valid numbers."
+
+        if reactant.starting_mass < 0:
+            return "Starting masses cannot be negative."
+
+    theoretical_yield = calculate_theoretical_yield(state)
+
+    if theoretical_yield <= 0:
         return "Theoretical yield must be greater than zero."
+
     return ""
 
 
@@ -165,255 +311,601 @@ assert_equal(round(calculate_molar_mass("H2"), 2), 2.02)
 assert_equal(round(calculate_molar_mass("Ca(OH)2"), 3), 74.092)
 assert_equal(round(calculate_molar_mass("Al2(SO4)3"), 3), 342.132)
 
-sample_hydrogen = Reactant("H2", 2, 2.016, 4.032)
-sample_oxygen = Reactant("O2", 1, 32.00, 16.00)
-sample_state = State("2H2 + O2 -> 2H2O", "H2O", 15.0,
-                     [sample_hydrogen, sample_oxygen], 2, 18.015)
-assert_equal(round(calculate_possible_yield(sample_hydrogen, 2, 18.015), 3), 36.03)
-assert_equal(round(calculate_possible_yield(sample_oxygen, 2, 18.015), 3), 18.015)
-assert_equal(round(calculate_theoretical_yield(sample_state), 3), 18.015)
-assert_equal(calculate_limiting_reactant(sample_state), "O2")
-assert_equal(round(calculate_percent_yield(sample_state), 2), 83.26)
-assert_equal(calculate_percent_yield(State("", "H2O", None,
-                                       [sample_oxygen], 2, 18.015)), None)
-three_state = State("", "P", None, [Reactant("A", 1, 10.0, 10.0),
-                                    Reactant("B", 1, 10.0, 5.0),
-                                    Reactant("C", 1, 10.0, 20.0)], 1, 10.0)
-assert_equal(calculate_limiting_reactant(three_state), "B")
-assert_equal(calculate_theoretical_yield(three_state), 5.0)
-assert_equal(calculate_theoretical_yield(State("", "", None, [], 0, 0.0)), 0.0)
-assert_equal(calculate_limiting_reactant(State("", "", None, [], 0, 0.0)), "")
+test_hydrogen = Reactant("H2", 2, 2.016, 4.032)
+test_oxygen = Reactant("O2", 1, 32.00, 16.00)
+
+test_state = State(
+    "2H2 + O2 -> 2H2O",
+    "H2O",
+    15.0,
+    [test_hydrogen, test_oxygen],
+    2,
+    18.015
+)
+
+assert_equal(
+    round(calculate_possible_yield(test_hydrogen, 2, 18.015), 3),
+    36.03
+)
+
+assert_equal(
+    round(calculate_possible_yield(test_oxygen, 2, 18.015), 3),
+    18.015
+)
+
+assert_equal(
+    calculate_theoretical_yield(test_state),
+    18.015
+)
+
+assert_equal(
+    calculate_limiting_reactant(test_state),
+    "O2"
+)
+
+assert_equal(
+    round(calculate_percent_yield(test_state), 2),
+    83.26
+)
+
+test_without_actual = State(
+    "2H2 + O2 -> 2H2O",
+    "H2O",
+    None,
+    [test_hydrogen, test_oxygen],
+    2,
+    18.015
+)
+
+assert_equal(
+    calculate_percent_yield(test_without_actual),
+    None
+)
+
+test_three = State(
+    "",
+    "P",
+    None,
+    [
+        Reactant("A", 1, 10.0, 10.0),
+        Reactant("B", 1, 10.0, 5.0),
+        Reactant("C", 1, 10.0, 20.0)
+    ],
+    1,
+    10.0
+)
+
+assert_equal(
+    calculate_limiting_reactant(test_three),
+    "B"
+)
+
+assert_equal(
+    calculate_theoretical_yield(test_three),
+    5.0
+)
+
+test_empty = State("", "", None, [], 0, 0.0)
+
+assert_equal(
+    calculate_theoretical_yield(test_empty),
+    0.0
+)
+
+assert_equal(
+    calculate_limiting_reactant(test_empty),
+    ""
+)
 
 
 @route
 def index(state: State) -> Page:
-    """Display the homepage and links to the calculator and learning page."""
+    """
+    Display the homepage.
+    """
     return Page(state, [
         Header("Stoichiometry Calculator"),
-        Text("Find the limiting reactant, theoretical yield, and percent yield."),
-        Text("Molar masses are calculated automatically from chemical formulas."),
-        Button("Start Calculating", input_reaction),
+
+        Text(
+            "Calculate limiting reactants, "
+            "theoretical yield, and percent yield."
+        ),
+
+        Text(
+            "Molar masses are calculated automatically "
+            "using chemical formulas."
+        ),
+
+        Button("Start New Reaction", reset_calculator),
         Button("Learn Concepts", learn_concepts)
     ])
 
 
 def display_reactants(state: State) -> list:
-    """Build a list of text components for the saved reactants."""
-    displayed = []
+    """
+    Display all reactants entered
+    by the student.
+    """
+    reactant_display = []
+
     for reactant in state.reactants:
-        displayed.append(Text(
-            reactant.chemical_formula + " | Coefficient: " + str(reactant.coefficient)
-            + " | Molar Mass: " + str(round(reactant.molar_mass, 3))
-            + " g/mol | Starting Mass: " + str(reactant.starting_mass) + " g"
-        ))
-    return displayed
+        reactant_display.append(
+            Text(
+                reactant.chemical_formula +
+                " | Coefficient: " +
+                str(reactant.coefficient) +
+                " | Molar Mass: " +
+                str(round(reactant.molar_mass, 3)) +
+                " g/mol | Starting Mass: " +
+                str(reactant.starting_mass) + " g"
+            )
+        )
+        reactant_display.append(LineBreak())
+
+    if len(reactant_display) == 0:
+        reactant_display.append(Text("No reactants added yet."))
+        reactant_display.append(LineBreak())
+
+    return reactant_display
 
 
 @route
 def input_reaction(state: State) -> Page:
-    """Display equation, reactant, and product input fields."""
-    actual_text = "" if state.actual_yield is None else str(state.actual_yield)
+    """
+    Display the reaction input page.
+    """
+    if state.actual_yield is None:
+        actual_yield_text = ""
+    else:
+        actual_yield_text = str(state.actual_yield)
+
     return Page(state, [
         Header("Enter Your Reaction"),
+
         Text(state.error_message),
-        Header("Balanced Chemical Equation"),
-        Text("Enter a balanced equation, such as 2H2 + O2 -> 2H2O."),
-        Text("The equation is for reference; enter coefficients below too."),
-        TextBox("balanced_equation", state.balanced_equation),
-        Button("Save Equation", save_reaction),
-        Header("Add a Reactant"),
-        Text("Enter ONE reactant at a time: formula, coefficient, and starting mass. "
-             "Click Add Reactant, then repeat for each reactant. "
-             "Molar mass is calculated automatically."),
-        Text("Chemical Formula (example: H2 or Ca(OH)2)"),
+        LineBreak(),
+        Button("Reset / Start New Reaction", reset_calculator),
+        LineBreak(),
+        Text("Reset clears all saved inputs immediately."),
+
+        Header("1. Balanced Chemical Equation"),
+
+        Text(
+            "Enter a balanced equation. "
+            "For example: 2H2 + O2 -> 2H2O."
+        ),
+        LineBreak(),
+
+        TextBox(
+            "balanced_equation",
+            state.balanced_equation
+        ),
+        LineBreak(),
+
+        Button("Save Balanced Equation", save_reaction),
+        LineBreak(),
+        Text("Save the equation before adding reactants."),
+
+        Header("2. Add Reactants"),
+
+        Text(
+            "Add one reactant at a time to the current reaction."
+        ),
+        LineBreak(),
+
+        Text("Chemical Formula (e.g., H2)"),
+        LineBreak(),
         TextBox("chemical_formula"),
-        Text("Coefficient"),
+        LineBreak(),
+
+        Text("Coefficient (e.g., 2)"),
+        LineBreak(),
         TextBox("coefficient"),
+        LineBreak(),
+
         Text("Starting Mass (g)"),
+        LineBreak(),
         TextBox("starting_mass"),
-        Button("Add Reactant", add_reactant),
+        LineBreak(),
+
+        Button("Add Reactant to Current Reaction", add_reactant),
+
         Header("Your Reactants")
+
     ] + display_reactants(state) + [
-        Header("Product Information"),
-        Text("Enter the product formula and its coefficient."),
-        Text("Selected Product"),
-        TextBox("selected_product", state.selected_product),
+
+        Header("3. Product Information"),
+
+        Text("Product Formula (e.g., H2O)"),
+        LineBreak(),
+        TextBox(
+            "selected_product",
+            state.selected_product
+        ),
+        LineBreak(),
+
         Text("Product Coefficient"),
-        TextBox("product_coefficient", str(state.product_coefficient)),
+        LineBreak(),
+        TextBox(
+            "product_coefficient",
+            str(state.product_coefficient) if state.product_coefficient > 0 else ""
+        ),
+        LineBreak(),
+
         Text("Actual Yield (g) - Optional"),
-        Text("Leave blank unless your problem gives an actual yield or you measured it."),
-        TextBox("actual_yield", actual_text),
-        Button("Save Product", save_product),
+        LineBreak(),
+
+        Text(
+            "Leave blank if actual yield "
+            "is not provided."
+        ),
+        LineBreak(),
+
+        TextBox(
+            "actual_yield",
+            actual_yield_text
+        ),
+        LineBreak(),
+
+        Button("Save Product and Actual Yield", save_product),
+        LineBreak(),
+        Text("Save your product information before calculating."),
+        LineBreak(),
         Button("Calculate Results", show_results),
+        LineBreak(),
+
         Button("Back to Home", index)
     ])
 
 
 @route
-def save_reaction(state: State, balanced_equation: str) -> Page:
-    """Save the displayed balanced equation."""
+def save_reaction(
+    state: State,
+    balanced_equation: str
+) -> Page:
+    """
+    Save the balanced equation.
+    """
     state.balanced_equation = balanced_equation
     state.error_message = ""
+
     return input_reaction(state)
 
 
 @route
-def add_reactant(state: State, chemical_formula: str,
-                 coefficient: str, starting_mass: str) -> Page:
-    """Add a reactant and compute its molar mass from the formula."""
+def add_reactant(
+    state: State,
+    chemical_formula: str,
+    coefficient: str,
+    starting_mass: str
+) -> Page:
+    """
+    Add a reactant to the list and
+    calculate its molar mass.
+    """
     try:
         formula = chemical_formula.strip()
         coefficient_number = int(coefficient)
-        mass_number = float(starting_mass)
+        starting_mass_number = float(starting_mass)
+
         molar_mass = calculate_molar_mass(formula)
+
         if coefficient_number <= 0:
-            raise ValueError("Coefficient must be positive.")
-        if not math.isfinite(mass_number) or mass_number < 0:
-            raise ValueError("Starting mass must be a nonnegative finite number.")
-        state.reactants.append(Reactant(formula, coefficient_number,
-                                        molar_mass, mass_number))
-        state.error_message = ""
+            state.error_message = (
+                "Coefficient must be positive."
+            )
+
+        elif not math.isfinite(starting_mass_number):
+            state.error_message = (
+                "Starting mass must be a valid number."
+            )
+
+        elif starting_mass_number < 0:
+            state.error_message = (
+                "Starting mass cannot be negative."
+            )
+
+        else:
+            new_reactant = Reactant(
+                formula,
+                coefficient_number,
+                molar_mass,
+                starting_mass_number
+            )
+
+            state.reactants.append(new_reactant)
+            state.error_message = ""
+
     except (ValueError, TypeError, KeyError) as error:
         state.error_message = str(error)
+
     return input_reaction(state)
 
 
 @route
-def save_product(state: State, selected_product: str,
-                 product_coefficient: str, actual_yield: str) -> Page:
-    """Save product data and automatically compute its molar mass."""
+def save_product(
+    state: State,
+    selected_product: str,
+    product_coefficient: str,
+    actual_yield: str
+) -> Page:
+    """
+    Save product information and
+    calculate its molar mass.
+    """
     try:
         formula = selected_product.strip()
-        coefficient_number = int(product_coefficient)
-        actual_number = None if not actual_yield.strip() else float(actual_yield)
+        coefficient = int(product_coefficient)
+
+        if actual_yield.strip() == "":
+            yield_amount = None
+        else:
+            yield_amount = float(actual_yield)
+
         molar_mass = calculate_molar_mass(formula)
-        if coefficient_number <= 0:
-            raise ValueError("Product coefficient must be positive.")
-        if actual_number is not None and (not math.isfinite(actual_number)
-                                          or actual_number < 0):
-            raise ValueError("Actual yield must be a nonnegative finite number.")
-        state.selected_product = formula
-        state.product_coefficient = coefficient_number
-        state.product_molar_mass = molar_mass
-        state.actual_yield = actual_number
-        state.error_message = ""
+
+        if coefficient <= 0:
+            state.error_message = (
+                "Product coefficient must be positive."
+            )
+
+        elif yield_amount is not None and (
+            not math.isfinite(yield_amount) or yield_amount < 0
+        ):
+            state.error_message = (
+                "Actual yield must be a nonnegative number."
+            )
+
+        else:
+            state.selected_product = formula
+            state.product_coefficient = coefficient
+            state.product_molar_mass = molar_mass
+            state.actual_yield = yield_amount
+            state.error_message = ""
+
     except (ValueError, TypeError, KeyError) as error:
         state.error_message = str(error)
+
     return input_reaction(state)
 
 
 @route
 def show_results(state: State) -> Page:
-    """Display limiting reactant and calculated product yields."""
+    """
+    Display the results of the
+    stoichiometry calculations.
+    """
     error = validate_calculation(state)
-    if error:
+
+    if error != "":
         state.error_message = error
         return input_reaction(state)
+
     state.error_message = ""
-    theoretical = calculate_theoretical_yield(state)
-    percent = calculate_percent_yield(state)
-    contents = [
+
+    limiting_reactant = calculate_limiting_reactant(state)
+    theoretical_yield = calculate_theoretical_yield(state)
+    percent_yield = calculate_percent_yield(state)
+
+    results = [
         Header("Calculation Results"),
-        Header("Limiting Reactant"),
-        Text(calculate_limiting_reactant(state)),
-        Header("Theoretical Yield"),
-        Text(str(round(theoretical, 2)) + " g")
+
+        Text("Limiting Reactant: " + limiting_reactant),
+        LineBreak(),
+        Text("Theoretical Yield: " + str(round(theoretical_yield, 2)) + " g"),
+        LineBreak(),
     ]
-    if percent is not None:
-        contents.extend([
-            Header("Actual Yield"), Text(str(state.actual_yield) + " g"),
-            Header("Percent Yield"), Text(str(round(percent, 2)) + "%")
-        ])
+
+    if percent_yield is not None:
+        results.append(Text("Actual Yield: " + str(state.actual_yield) + " g"))
+        results.append(LineBreak())
+
+        results.append(Text("Percent Yield: " + str(round(percent_yield, 2)) + "%"))
+        results.append(LineBreak())
+
     else:
-        contents.append(Text("Percent yield was not calculated because "
-                             "no actual yield was provided."))
-    contents.extend([
-        Button("View Step-by-Step Explanation", show_steps),
-        Button("Back to Reaction", input_reaction),
-        Button("Try Another Reaction", reset_calculator)
-    ])
-    return Page(state, contents)
+        results.append(
+            Text(
+                "Percent yield was not calculated "
+                "because no actual yield was provided."
+            )
+        )
+        results.append(LineBreak())
+
+    results.append(
+        Button("View Step-by-Step Explanation", show_steps)
+    )
+    results.append(LineBreak())
+
+    results.append(
+        Button("Edit Current Reaction", input_reaction)
+    )
+    results.append(LineBreak())
+
+    results.append(
+        Button("Reset / Start New Reaction", reset_calculator)
+    )
+    results.append(LineBreak())
+
+    return Page(state, results)
 
 
 @route
 def show_steps(state: State) -> Page:
-    """Show mass-to-moles, mole-ratio, and yield calculations."""
+    """
+    Explain how each calculation
+    was completed.
+    """
     error = validate_calculation(state)
-    if error:
+
+    if error != "":
         state.error_message = error
         return input_reaction(state)
-    steps = [Header("Step-by-Step Explanation"),
-             Header("Step 1: Convert Each Reactant to Moles")]
+
+    steps = [Header("Step-by-Step Explanation")]
+
     for reactant in state.reactants:
         moles = reactant.starting_mass / reactant.molar_mass
-        product_moles = moles / reactant.coefficient * state.product_coefficient
-        possible = product_moles * state.product_molar_mass
+        product_moles = (moles / reactant.coefficient) * state.product_coefficient
+        possible_yield = product_moles * state.product_molar_mass
+
+        steps.append(Header("Reactant: " + reactant.chemical_formula))
+        steps.append(Text("1. Convert grams to moles"))
+        steps.append(LineBreak())
         steps.append(Text(
-            reactant.chemical_formula + ": " + str(reactant.starting_mass)
-            + " g / " + str(round(reactant.molar_mass, 3))
-            + " g/mol = " + str(round(moles, 4)) + " mol"
+            str(reactant.starting_mass) + " g / " +
+            str(round(reactant.molar_mass, 3)) + " g/mol = " +
+            str(round(moles, 4)) + " mol"
         ))
+        steps.append(LineBreak())
+        steps.append(Text("2. Apply the mole ratio"))
+        steps.append(LineBreak())
         steps.append(Text(
-            "Possible " + state.selected_product + " from " + reactant.chemical_formula
-            + ": " + str(round(moles, 4)) + " mol x ("
-            + str(state.product_coefficient) + "/" + str(reactant.coefficient)
-            + ") x " + str(round(state.product_molar_mass, 3))
-            + " g/mol = " + str(round(possible, 2)) + " g"
+            str(round(moles, 4)) + " mol x (" +
+            str(state.product_coefficient) + "/" +
+            str(reactant.coefficient) + ") = " +
+            str(round(product_moles, 4)) + " mol " + state.selected_product
         ))
-    steps.extend([
-        Header("Step 2: Identify the Limiting Reactant"),
-        Text(calculate_limiting_reactant(state)
-             + " produces the smallest possible product yield."),
-        Header("Step 3: Determine Theoretical Yield"),
-        Text(str(round(calculate_theoretical_yield(state), 2)) + " g")
-    ])
-    percent = calculate_percent_yield(state)
-    if percent is None:
-        steps.extend([
-            Header("Step 4: Percent Yield"),
-            Text("No actual yield was provided, so percent yield cannot be calculated.")
-        ])
+        steps.append(LineBreak())
+        steps.append(Text("3. Convert product moles to grams"))
+        steps.append(LineBreak())
+        steps.append(Text(
+            str(round(product_moles, 4)) + " mol x " +
+            str(round(state.product_molar_mass, 3)) + " g/mol = " +
+            str(round(possible_yield, 2)) + " g"
+        ))
+        steps.append(LineBreak())
+
+    theoretical_yield = calculate_theoretical_yield(state)
+    limiting_reactant = calculate_limiting_reactant(state)
+
+    steps.append(
+        Header("4. Identify the Limiting Reactant")
+    )
+
+    steps.append(
+        Text(
+            limiting_reactant +
+            " produces the smallest amount of product."
+        )
+    )
+    steps.append(LineBreak())
+
+    steps.append(
+        Header("5. Determine Theoretical Yield")
+    )
+
+    steps.append(
+        Text(
+            str(round(theoretical_yield, 2)) + " g"
+        )
+    )
+    steps.append(LineBreak())
+
+    percent_yield = calculate_percent_yield(state)
+
+    if percent_yield is not None:
+        steps.append(
+            Header("6. Calculate Percent Yield")
+        )
+
+        steps.append(
+            Text(
+                "Percent Yield = "
+                "(Actual Yield / Theoretical Yield) x 100"
+            )
+        )
+        steps.append(LineBreak())
+
+        steps.append(
+            Text(
+                str(state.actual_yield) + " / " +
+                str(round(theoretical_yield, 2)) +
+                " x 100 = " +
+                str(round(percent_yield, 2)) + "%"
+            )
+        )
+        steps.append(LineBreak())
+
     else:
-        steps.extend([
-            Header("Step 4: Calculate Percent Yield"),
-            Text("Percent yield = (actual yield / theoretical yield) x 100"),
-            Text(str(state.actual_yield) + " / "
-                 + str(round(calculate_theoretical_yield(state), 2))
-                 + " x 100 = " + str(round(percent, 2)) + "%")
-        ])
-    steps.append(Button("Back to Results", show_results))
+        steps.append(Header("6. Percent Yield"))
+
+        steps.append(
+            Text(
+                "Percent yield cannot be calculated "
+                "without an actual yield."
+            )
+        )
+        steps.append(LineBreak())
+
+    steps.append(
+        Button("Back to Results", show_results)
+    )
+    steps.append(LineBreak())
+
+    steps.append(Text("Displayed values are rounded; calculations use full precision."))
+    steps.append(LineBreak())
+    steps.append(Button("Edit Current Reaction", input_reaction))
+    steps.append(LineBreak())
+    steps.append(Button("Reset / Start New Reaction", reset_calculator))
+    steps.append(LineBreak())
+
     return Page(state, steps)
 
 
 @route
 def learn_concepts(state: State) -> Page:
-    """Explain stoichiometry vocabulary and the calculation process."""
+    """
+    Explain important stoichiometry
+    concepts to the student.
+    """
     return Page(state, [
         Header("Learn Stoichiometry"),
+
         Header("Limiting Reactant"),
-        Text("The reactant that runs out first and limits product formation."),
+        Text(
+            "The reactant that runs out first "
+            "and limits the amount of product formed."
+        ),
+
         Header("Theoretical Yield"),
-        Text("The maximum amount of product predicted by stoichiometry."),
+        Text(
+            "The maximum amount of product "
+            "predicted by stoichiometry."
+        ),
+
         Header("Actual Yield"),
-        Text("The amount of product actually obtained in an experiment."),
+        Text(
+            "The amount of product actually "
+            "obtained in an experiment."
+        ),
+
         Header("Percent Yield"),
-        Text("(Actual yield / Theoretical yield) x 100"),
+        Text(
+            "(Actual Yield / Theoretical Yield) x 100"
+        ),
+
         Header("How to Solve Stoichiometry Problems"),
+
         Text("1. Start with a balanced equation."),
-        Text("2. Convert reactant masses into moles."),
+        Text("2. Convert reactant masses to moles."),
         Text("3. Use coefficients as mole ratios."),
         Text("4. Calculate possible product masses."),
         Text("5. Identify the limiting reactant."),
         Text("6. Calculate theoretical yield."),
-        Text("7. Calculate percent yield if actual yield is available."),
+        Text("7. Calculate percent yield if possible."),
+
         Button("Back to Home", index),
-        Button("Start Calculating", input_reaction)
+        Button("Start New Reaction", reset_calculator)
     ])
 
 
 @route
 def reset_calculator(state: State) -> Page:
-    """Clear the stored reaction and return to the input page."""
+    """
+    Clear the reaction information
+    so the student can start again.
+    """
     state.balanced_equation = ""
     state.selected_product = ""
     state.actual_yield = None
@@ -421,9 +913,19 @@ def reset_calculator(state: State) -> Page:
     state.product_coefficient = 0
     state.product_molar_mass = 0.0
     state.error_message = ""
+
     return input_reaction(state)
 
 
-initial_state = State("", "", None, [], 0, 0.0)
+initial_state = State(
+    "",
+    "",
+    None,
+    [],
+    0,
+    0.0
+)
+
 start_server(initial_state)
+
 
