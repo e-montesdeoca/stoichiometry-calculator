@@ -14,7 +14,7 @@ set_site_information(
         "https://drafter-edu.github.io/drafter/"
     ],
     planning=[],
-    links=[]
+    links=["https://drive.google.com/file/d/1wWd6FpiA6O1kN9vGVlM-nYBnkUGpL6ea/view?usp=sharing"]
 )
 
 ATOMIC_MASSES = {
